@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>تعرّف الوجوه</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1220;--card:#131c2e;--line:#22304a;--ink:#e8eefc;--mut:#8ea0c2;--ok:#16c784;--bad:#ff4d5e;--acc:#3ea6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,system-ui,sans-serif;padding-bottom:84px}
+header{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
+h1{font-size:22px;margin:0;font-weight:800}
+.pill{font-size:13px;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 10px;white-space:nowrap}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}
+main{max-width:760px;margin:0 auto;padding:14px}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+h2{font-size:18px;margin:0 0 10px}
+.cam{position:relative;background:#000;border-radius:14px;overflow:hidden;min-height:200px}
+.cam video{width:100%;height:auto;display:block}
+.cam canvas{position:absolute;inset:0;width:100%;height:100%}
+.cam .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:20px}
+.mirror video,.mirror canvas.vid{transform:scaleX(-1)}
+.banner{margin-top:10px;border-radius:12px;padding:12px 14px;font-weight:700;font-size:18px;background:#1a2438;color:var(--mut);text-align:center}
+.banner.ok{background:rgba(22,199,132,.15);color:var(--ok)}
+.banner.bad{background:rgba(255,77,94,.15);color:var(--bad);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.65}}
+@media(prefers-reduced-motion:reduce){.banner.bad{animation:none}}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--acc);color:#04121f;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button.sec,.btn.sec{background:#22304a;color:var(--ink)}
+button.danger{background:var(--bad);color:#fff}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],input[type=search]{font:inherit;font-size:16px;width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:#0e1626;color:var(--ink);padding:0 12px}
+input[type=file]{display:none}
+label.opt{display:flex;gap:8px;align-items:center;padding:6px 0}
+.mut{color:var(--mut);font-size:14px}
+.bar{height:10px;background:#0e1626;border-radius:99px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.log{max-height:160px;overflow:auto;font-size:13px;color:var(--mut);margin-top:8px}
+.people{display:grid;gap:10px}
+.person{display:flex;gap:12px;align-items:center;background:#0e1626;border:1px solid var(--line);border-radius:14px;padding:10px}
+.person img{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none}
+.person .nm{font-weight:700;flex:1}
+.person button{min-height:38px;padding:0 10px;font-size:14px}
+.samples{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.samples div{position:relative}.samples img{width:64px;height:64px;border-radius:10px;object-fit:cover}
+.samples button{position:absolute;top:-6px;left:-6px;min-height:24px;width:24px;padding:0;border-radius:99px;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stat{background:#0e1626;border-radius:12px;padding:10px;text-align:center}.stat b{display:block;font-size:26px}
+nav{position:fixed;bottom:0;inset-inline:0;display:grid;grid-template-columns:repeat(3,1fr);background:#0e1626;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;color:var(--mut);border-radius:0;min-height:64px;flex-direction:column;font-size:14px}
+nav button.on{color:var(--acc)}
+nav svg{width:24px;height:24px;margin-bottom:2px}
+#result canvas{width:100%;border-radius:12px;margin-top:10px}
+.quick{display:none;margin-top:10px}.quick.on{display:block}
+input[type=range]{width:100%}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:9;padding:20px}.modal.on{display:grid}
+.modal .card{width:100%;max-width:420px;margin:0}
+.toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:#22304a;color:var(--ink);padding:10px 16px;border-radius:12px;z-index:10;display:none;max-width:90vw;text-align:center}.toast.on{display:block}
+</style>
+</head>
+<body>
+<header>
+  <h1>تعرّف الوجوه</h1>
+  <span id="status" class="pill">جارٍ تحميل النماذج…</span>
+</header>
+
+<main>
+<!-- ============ التعرف ============ -->
+<section id="tab-recog" class="on">
+  <div class="card">
+    <div id="camBox" class="cam mirror">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div id="ph" class="ph">اضغط «تشغيل الكاميرا» للبدء</div>
+    </div>
+    <div id="banner" class="banner">الكاميرا متوقفة</div>
+    <div class="row">
+      <button id="btnCam">تشغيل الكاميرا</button>
+      <button id="btnFlip" class="sec">تبديل الكاميرا</button>
+      <label class="btn" for="recogShot">التقاط صورة للتعرف</label>
+      <input type="file" id="recogShot" accept="image/*" capture="user">
+      <label class="btn sec" for="recogFile">التعرف من صورة</label>
+      <input type="file" id="recogFile" accept="image/*">
+    </div>
+    <div id="quick" class="quick">
+      <p class="mut">سجّل الوجه غير المعروف الظاهر الآن:</p>
+      <div class="row"><input type="text" id="quickName" placeholder="اسم الشخص"><button id="quickSave">حفظ</button></div>
+    </div>
+  </div>
+  <div id="result" class="card" hidden></div>
+  <div class="card">
+    <h2>دقة المطابقة</h2>
+    <input type="range" id="thr" min="0.3" max="0.7" step="0.01" value="0.5">
+    <p class="mut">العتبة: <b id="thrVal">0.50</b> — أقل = أدق وأشد صرامة (رفض أكثر)، أعلى = تساهل أكثر (احتمال خلط أكبر).</p>
+  </div>
+</section>
+
+<!-- ============ الإضافة ============ -->
+<section id="tab-add">
+  <div class="card">
+    <h2>إضافة من الكاميرا</h2>
+    <div class="cam mirror" id="camBox2">
+      <video id="video2" playsinline muted></video>
+      <div id="ph2" class="ph">شغّل الكاميرا من هنا أو من تبويب التعرف</div>
+    </div>
+    <div class="row"><input type="text" id="camName" placeholder="اسم الشخص"></div>
+    <div class="row">
+      <button id="btnCam2" class="sec">تشغيل الكاميرا</button>
+      <button id="snap1">التقاط وحفظ</button>
+      <button id="snap5">التقاط 5 صور</button>
+    </div>
+    <div class="row">
+      <label class="btn" for="addShot">التقاط بكاميرا الجوال وحفظ</label>
+      <input type="file" id="addShot" accept="image/*" capture="user">
+    </div>
+    <p class="mut">نصيحة: التقط عدة صور بزوايا وإضاءة مختلفة لنفس الشخص لرفع الدقة.</p>
+  </div>
+
+  <div class="card">
+    <h2>إضافة من الصور (دفعة واحدة)</h2>
+    <label class="opt"><input type="radio" name="mode" value="one" checked> اسم واحد لكل الصور المختارة</label>
+    <input type="text" id="bulkName" placeholder="اسم الشخص">
+    <label class="opt"><input type="radio" name="mode" value="file"> الاسم من اسم الملف (مثل Ahmed_3.jpg ← Ahmed)</label>
+    <label class="opt"><input type="radio" name="mode" value="folder"> الاسم من اسم المجلد (مجلد لكل شخص)</label>
+    <div class="row">
+      <label class="btn" for="bulkFiles">اختيار صور</label>
+      <input type="file" id="bulkFiles" accept="image/*" multiple>
+      <label class="btn sec" for="bulkDir">اختيار مجلد</label>
+      <input type="file" id="bulkDir" webkitdirectory multiple>
+      <button id="bulkStop" class="danger" hidden>إيقاف</button>
+    </div>
+    <div class="bar"><i id="bulkBar"></i></div>
+    <div id="bulkMsg" class="mut"></div>
+    <div id="bulkLog" class="log"></div>
+  </div>
+</section>
+
+<!-- ============ قاعدة البيانات ============ -->
+<section id="tab-db">
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><b id="stPeople">0</b><span class="mut">شخص</span></div>
+      <div class="stat"><b id="stFaces">0</b><span class="mut">صورة وجه</span></div>
+    </div>
+    <input type="search" id="search" placeholder="ابحث بالاسم">
+    <div class="row">
+      <button id="exportBtn" class="sec">تصدير نسخة احتياطية</button>
+      <label class="btn sec" for="importFile">استيراد</label>
+      <input type="file" id="importFile" accept=".json,application/json">
+      <button id="clearBtn" class="danger">حذف الكل</button>
+    </div>
+  </div>
+  <div id="people" class="people"></div>
+</section>
+</main>
+
+<div id="modal" class="modal"><div class="card"><p id="mText"></p><input type="text" id="mInput"><div class="row"><button id="mOk">موافق</button><button id="mNo" class="sec">إلغاء</button></div></div></div>
+<div id="toast" class="toast"></div>
+<nav>
+  <button data-tab="recog" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="11" r="3"/><path d="M7.5 17a5 5 0 0 1 9 0"/></svg>التعرف</button>
+  <button data-tab="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 12-4M19 14v6M16 17h6"/></svg>إضافة</button>
+  <button data-tab="db"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>القاعدة</button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
+<script>
+{
+const MODEL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),3500)}
+function ask(text,def){return new Promise(res=>{const m=$('#modal'),i=$('#mInput');$('#mText').textContent=text;i.hidden=def===undefined;i.value=def||'';m.classList.add('on');if(!i.hidden)i.focus();
+  const done=v=>{m.classList.remove('on');$('#mOk').onclick=$('#mNo').onclick=null;res(v)};
+  $('#mOk').onclick=()=>done(i.hidden?true:i.value);$('#mNo').onclick=()=>done(i.hidden?false:null);})}
+let db, faces = [], ready = false, stream = null, facing = 'user', looping = false;
+let threshold = 0.5, lastLive = [], lastVibe = 0, stopBulk = false;
+
+/* ---------- قاعدة البيانات (IndexedDB) ---------- */
+const p = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+function openDB() {
+  const r = indexedDB.open('faceDB', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('faces', { keyPath: 'id', autoIncrement: true });
+  return p(r);
+}
+const store = mode => db.transaction('faces', mode).objectStore('faces');
+async function loadAll() {
+  faces = (await p(store('readonly').getAll())).map(f => ({ ...f, d: new Float32Array(f.descriptor) }));
+}
+async function addFace(name, desc, thumb) {
+  const rec = { name: name.trim(), descriptor: Array.from(desc), thumb, createdAt: Date.now() };
+  rec.id = await p(store('readwrite').add(rec));
+  faces.push({ ...rec, d: new Float32Array(desc) });
+}
+async function delFace(id) { await p(store('readwrite').delete(id)); faces = faces.filter(f => f.id !== id); }
+
+/* ---------- المطابقة: أقرب جار بالمسافة الإقليدية ---------- */
+function match(desc) {
+  let best = null, bd = Infinity;
+  for (const f of faces) {
+    let s = 0; const d = f.d;
+    for (let i = 0; i < 128; i++) { const x = d[i] - desc[i]; s += x * x; }
+    if (s < bd) { bd = s; best = f; }
+  }
+  bd = Math.sqrt(bd);
+  return best && bd < threshold ? { name: best.name, dist: bd } : { name: null, dist: bd };
+}
+const pct = d => Math.max(0, Math.round((1 - d) * 100));
+
+/* ---------- أدوات الصور ---------- */
+async function fileToCanvas(file, max = 1024) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+function videoToCanvas(v) {
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0); return c;
+}
+function thumb(src, box) {
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  const pad = box.width * 0.25, sx = Math.max(0, box.x - pad), sy = Math.max(0, box.y - pad);
+  const sw = Math.min(src.width - sx, box.width + pad * 2), sh = Math.min(src.height - sy, box.height + pad * 2);
+  c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, 96, 96);
+  return c.toDataURL('image/jpeg', 0.7);
+}
+const imgOpt = () => new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 });
+const liveOpt = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+const detect = (input, opt) => faceapi.detectAllFaces(input, opt).withFaceLandmarks().withFaceDescriptors();
+const largest = res => res.reduce((a, b) => (b.detection.box.area > a.detection.box.area ? b : a));
+
+function drawBoxes(ctx, items, mirrored) {
+  const W = ctx.canvas.width, fs = Math.max(14, Math.round(W / 28));
+  ctx.lineWidth = Math.max(2, W / 250); ctx.font = `700 ${fs}px Tajawal, sans-serif`;
+  for (const it of items) {
+    const b = it.box, col = it.name ? '#16c784' : '#ff4d5e';
+    const x = mirrored ? W - b.x - b.width : b.x;
+    ctx.strokeStyle = col; ctx.strokeRect(x, b.y, b.width, b.height);
+    const t = it.name ? `${it.name} ${pct(it.dist)}%` : 'غير مسجل';
+    const tw = ctx.measureText(t).width + 12;
+    ctx.fillStyle = col; ctx.fillRect(x, Math.max(0, b.y - fs - 8), tw, fs + 8);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(t, x + 6, Math.max(0, b.y - fs - 8) + 4);
+  }
+}
+
+/* ---------- الكاميرا ---------- */
+async function startCam() {
+  stopCam();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 } }, audio: false });
+  } catch (e) { setBanner('الكاميرا الحية غير متاحة هنا — استخدم زر «التقاط صورة للتعرف»، أو افتح التطبيق من رابط https في Safari', 'bad'); return; }
+  for (const id of ['#video', '#video2']) { const v = $(id); v.srcObject = stream; v.play().catch(() => {}); }
+  $('#ph').hidden = $('#ph2').hidden = true;
+  $('#camBox').classList.toggle('mirror', facing === 'user');
+  $('#camBox2').classList.toggle('mirror', facing === 'user');
+  $('#btnCam').textContent = $('#btnCam2').textContent = 'إيقاف الكاميرا';
+  if (!looping) { looping = true; loop(); }
+}
+function stopCam() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; looping = false;
+  $('#ph').hidden = $('#ph2').hidden = false;
+  $('#btnCam').textContent = $('#btnCam2').textContent = 'تشغيل الكاميرا';
+  const c = $('#overlay'); c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  setBanner('الكاميرا متوقفة', ''); $('#quick').classList.remove('on');
+}
+const toggleCam = () => (stream ? stopCam() : startCam());
+
+async function loop() {
+  if (!looping) return;
+  const v = $('#video');
+  if (ready && v.readyState >= 2 && $('#tab-recog').classList.contains('on')) {
+    try {
+      const res = await detect(v, liveOpt());
+      const c = $('#overlay'); c.width = v.videoWidth; c.height = v.videoHeight;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      lastLive = res.map(r => ({ box: r.detection.box, desc: r.descriptor, ...match(r.descriptor) }));
+      // الفيديو معكوس بصرياً للكاميرا الأمامية، فنعكس مكان المربعات ونترك النص مقروءاً
+      drawBoxes(ctx, lastLive, facing === 'user');
+      showLive(lastLive);
+    } catch (e) { console.warn(e); }
+  }
+  setTimeout(loop, 150);
+}
+function setBanner(t, cls) { const b = $('#banner'); b.textContent = t; b.className = 'banner ' + (cls || ''); }
+function showLive(items) {
+  const unknown = items.filter(i => !i.name), known = items.filter(i => i.name);
+  if (!items.length) setBanner('لا يوجد وجه أمام الكاميرا', '');
+  else if (unknown.length) {
+    setBanner(known.length ? `الوجه غير مسجل (+ تم التعرف على: ${known.map(k => k.name).join('، ')})` : 'الوجه غير مسجل', 'bad');
+    if (Date.now() - lastVibe > 3000 && navigator.vibrate) { navigator.vibrate(200); lastVibe = Date.now(); }
+  } else setBanner('تم التعرف على: ' + known.map(k => `${k.name} (${pct(k.dist)}%)`).join('، '), 'ok');
+  $('#quick').classList.toggle('on', unknown.length > 0);
+}
+
+/* ---------- التسجيل السريع لوجه غير معروف ---------- */
+$('#quickSave').onclick = async () => {
+  const name = $('#quickName').value.trim(); const u = lastLive.find(i => !i.name);
+  if (!name) return $('#quickName').focus();
+  if (!u) return;
+  await addFace(name, u.desc, thumb(videoToCanvas($('#video')), u.box));
+  $('#quickName').value = ''; refresh();
+};
+
+/* ---------- التعرف من صورة ---------- */
+$('#recogFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || !ready) return;
+  const box = $('#result'); box.hidden = false; box.innerHTML = '<p class="mut">جارٍ التحليل…</p>';
+  const c = await fileToCanvas(f, 1280); const res = await detect(c, imgOpt());
+  const items = res.map(r => ({ box: r.detection.box, ...match(r.descriptor) }));
+  drawBoxes(c.getContext('2d'), items, false);
+  const lines = items.length ? items.map(i => i.name
+      ? `<li style="color:var(--ok)">تم التعرف على: <b>${esc(i.name)}</b> — تطابق ${pct(i.dist)}%</li>`
+      : `<li style="color:var(--bad)">وجه غير مسجل</li>`).join('')
+    : '<li class="mut">لم يُعثر على أي وجه في الصورة</li>';
+  box.innerHTML = `<h2>نتيجة الصورة</h2><ul>${lines}</ul>`; box.appendChild(c);
+};
+
+$('#recogShot').onchange = $('#recogFile').onchange;
+$('#addShot').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const name = $('#camName').value.trim();
+  if (!name) { toast('اكتب اسم الشخص أولاً'); return $('#camName').focus(); }
+  if (!ready) return toast('انتظر اكتمال تحميل النماذج');
+  const c = await fileToCanvas(f); const res = await detect(c, imgOpt());
+  if (!res.length) return toast('لم يُكتشف وجه في الصورة');
+  const r = largest(res); await addFace(name, r.descriptor, thumb(c, r.detection.box));
+  toast(`تم حفظ صورة لـ «${name}»`); refresh();
+};
+/* ---------- الإضافة من الكاميرا ---------- */
+async function snap(n) {
+  const name = $('#camName').value.trim();
+  if (!name) return $('#camName').focus();
+  if (!stream) return toast('شغّل الكاميرا أولاً');
+  let ok = 0;
+  for (let k = 0; k < n; k++) {
+    const c = videoToCanvas($('#video2')); const res = await detect(c, imgOpt());
+    if (res.length) { const r = largest(res); await addFace(name, r.descriptor, thumb(c, r.detection.box)); ok++; }
+    if (n > 1) await new Promise(r => setTimeout(r, 450));
+  }
+  toast(ok ? `تم حفظ ${ok} صورة لـ «${name}»` : 'لم يُكتشف وجه، اقترب من الكاميرا وحسّن الإضاءة');
+  refresh();
+}
+$('#snap1').onclick = () => snap(1);
+$('#snap5').onclick = () => snap(5);
+
+/* ---------- الإضافة الجماعية من الصور ---------- */
+function nameFor(f, mode) {
+  if (mode === 'one') return $('#bulkName').value.trim();
+  if (mode === 'folder') { const parts = (f.webkitRelativePath || '').split('/'); if (parts.length > 1) return parts[parts.length - 2]; }
+  return f.name.replace(/\.[^.]+$/, '').replace(/[\s_\-]*\(?\d+\)?$/, '').replace(/[_\-]+/g, ' ').trim();
+}
+async function bulk(files) {
+  if (!ready) return toast('انتظر اكتمال تحميل النماذج');
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  if (mode === 'one' && !$('#bulkName').value.trim()) { toast('اكتب اسم الشخص أولاً'); return $('#bulkName').focus(); }
+  files = [...files].filter(f => f.type.startsWith('image/'));
+  stopBulk = false; $('#bulkStop').hidden = false; $('#bulkLog').innerHTML = '';
+  let ok = 0, fail = 0;
+  for (let i = 0; i < files.length && !stopBulk; i++) {
+    const f = files[i], name = nameFor(f, mode);
+    try {
+      if (!name) throw new Error('بدون اسم');
+      const c = await fileToCanvas(f); const res = await detect(c, imgOpt());
+      if (!res.length) throw new Error('لا يوجد وجه');
+      const r = largest(res); await addFace(name, r.descriptor, thumb(c, r.detection.box)); ok++;
+      if (res.length > 1) log(`${f.name}: ${res.length} وجوه، أُخذ الأكبر ← ${name}`);
+    } catch (e) { fail++; log(`${f.name}: ${e.message}`); }
+    $('#bulkBar').style.width = ((i + 1) / files.length * 100) + '%';
+    $('#bulkMsg').textContent = `${i + 1} / ${files.length} — نجح ${ok}، فشل ${fail}`;
+  }
+  $('#bulkStop').hidden = true; refresh();
+}
+const log = t => { const d = document.createElement('div'); d.textContent = t; $('#bulkLog').prepend(d); };
+$('#bulkFiles').onchange = e => { bulk(e.target.files).finally(() => (e.target.value = '')); };
+$('#bulkDir').onchange = e => { document.querySelector('input[value=folder]').checked = true; bulk(e.target.files).finally(() => (e.target.value = '')); };
+$('#bulkStop').onclick = () => (stopBulk = true);
+
+/* ---------- عرض القاعدة ---------- */
+function refresh() {
+  const groups = new Map();
+  for (const f of faces) { if (!groups.has(f.name)) groups.set(f.name, []); groups.get(f.name).push(f); }
+  $('#stPeople').textContent = groups.size; $('#stFaces').textContent = faces.length;
+  $('#status').textContent = ready ? `جاهز · ${groups.size} شخص` : $('#status').textContent;
+  const q = $('#search').value.trim().toLowerCase();
+  const list = [...groups].filter(([n]) => n.toLowerCase().includes(q)).sort((a, b) => a[0].localeCompare(b[0], 'ar'));
+  const shown = list.slice(0, 200);
+  $('#people').innerHTML = shown.map(([n, arr], i) => `
+    <div class="person" data-i="${i}">
+      <img src="${esc(arr[0].thumb)}" alt="">
+      <div class="nm">${esc(n)}<div class="mut">${arr.length} صورة</div><div class="samples" hidden></div></div>
+      <button class="sec" data-act="view">عرض</button>
+      <button class="sec" data-act="ren">تعديل</button>
+      <button class="danger" data-act="del">حذف</button>
+    </div>`).join('') +
+    (list.length > shown.length ? `<p class="mut">يُعرض أول 200 من ${list.length} — استخدم البحث.</p>` : '') +
+    (!faces.length ? '<p class="mut" style="text-align:center">القاعدة فارغة. أضف وجوهاً من تبويب «إضافة».</p>' : '');
+  $('#people').onclick = async e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    const card = btn.closest('.person'); const [name, arr] = shown[+card.dataset.i];
+    if (btn.dataset.id) { await delFace(+btn.dataset.id); return refresh(); }
+    if (btn.dataset.act === 'view') {
+      const s = card.querySelector('.samples'); s.hidden = !s.hidden;
+      s.innerHTML = arr.map(f => `<div><img src="${esc(f.thumb)}" alt=""><button class="danger" data-id="${f.id}" aria-label="حذف">×</button></div>`).join('');
+    } else if (btn.dataset.act === 'ren') {
+      const nn = await ask('الاسم الجديد', name); if (!nn || !nn.trim()) return;
+      const st = store('readwrite'); for (const f of arr) { f.name = nn.trim(); const { d, ...rec } = f; st.put(rec); }
+      refresh();
+    } else if (btn.dataset.act === 'del' && await ask(`حذف «${name}» و${arr.length} صورة؟`)) {
+      for (const f of arr) await delFace(f.id); refresh();
+    }
+  };
+}
+$('#search').oninput = refresh;
+
+/* ---------- تصدير / استيراد ---------- */
+$('#exportBtn').onclick = () => {
+  const data = JSON.stringify(faces.map(({ name, descriptor, thumb, createdAt }) => ({ name, descriptor, thumb, createdAt })));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = `faces-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+};
+$('#importFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const arr = JSON.parse(await f.text()); let n = 0;
+    for (const r of arr) if (r.name && r.descriptor?.length === 128) { await addFace(String(r.name), r.descriptor, String(r.thumb || '')); n++; }
+    toast(`تم استيراد ${n} وجه`); refresh();
+  } catch { toast('ملف غير صالح'); }
+};
+$('#clearBtn').onclick = async () => {
+  if (!await ask('سيتم حذف جميع الوجوه نهائياً. متأكد؟')) return;
+  await p(store('readwrite').clear()); faces = []; refresh();
+};
+
+/* ---------- التبويبات والإعدادات ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'db') refresh();
+});
+$('#btnCam').onclick = toggleCam; $('#btnCam2').onclick = toggleCam;
+$('#btnFlip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; if (stream) startCam(); };
+const savedThr = parseFloat(localStorage.getItem('thr')); if (savedThr) { threshold = savedThr; $('#thr').value = savedThr; }
+$('#thrVal').textContent = threshold.toFixed(2);
+$('#thr').oninput = e => { threshold = +e.target.value; $('#thrVal').textContent = threshold.toFixed(2); localStorage.setItem('thr', threshold); };
+
+/* ---------- التشغيل ---------- */
+(async () => {
+  try {
+    db = await openDB(); await loadAll(); refresh();
+    if (faceapi.tf) { await faceapi.tf.setBackend('webgl').catch(() => {}); await faceapi.tf.ready(); }
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL),
+      faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL),
+    ]);
+    ready = true; $('#status').className = 'pill ok'; refresh();
+  } catch (e) {
+    console.error(e); $('#status').className = 'pill bad'; $('#status').textContent = 'فشل التحميل — تحقق من الإنترنت';
+  }
+})();
+}
+</script>
+</body>
+</html>
