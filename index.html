@@ -10,6 +10,7 @@
 <style>
 :root{--bg:#0b1220;--card:#131c2e;--line:#22304a;--ink:#e8eefc;--mut:#8ea0c2;--ok:#16c784;--bad:#ff4d5e;--acc:#3ea6ff}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,system-ui,sans-serif;padding-bottom:84px}
 header{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
 h1{font-size:22px;margin:0;font-weight:800}
@@ -20,10 +21,9 @@ section{display:none}section.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
 h2{font-size:18px;margin:0 0 10px}
 .cam{position:relative;background:#000;border-radius:14px;overflow:hidden;min-height:200px}
-.cam video{width:100%;height:auto;display:block}
+.cam video{width:100%;height:auto;display:block;object-fit:cover}
 .cam canvas{position:absolute;inset:0;width:100%;height:100%}
 .cam .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:20px}
-.mirror video,.mirror canvas.vid{transform:scaleX(-1)}
 .banner{margin-top:10px;border-radius:12px;padding:12px 14px;font-weight:700;font-size:18px;background:#1a2438;color:var(--mut);text-align:center}
 .banner.ok{background:rgba(22,199,132,.15);color:var(--ok)}
 .banner.bad{background:rgba(255,77,94,.15);color:var(--bad);animation:pulse 1.2s infinite}
@@ -74,7 +74,7 @@ input[type=range]{width:100%}
 <!-- ============ التعرف ============ -->
 <section id="tab-recog" class="on">
   <div class="card">
-    <div id="camBox" class="cam mirror">
+    <div id="camBox" class="cam">
       <video id="video" playsinline muted></video>
       <canvas id="overlay"></canvas>
       <div id="ph" class="ph">اضغط «تشغيل الكاميرا» للبدء</div>
@@ -105,7 +105,7 @@ input[type=range]{width:100%}
 <section id="tab-add">
   <div class="card">
     <h2>إضافة من الكاميرا</h2>
-    <div class="cam mirror" id="camBox2">
+    <div class="cam" id="camBox2">
       <video id="video2" playsinline muted></video>
       <div id="ph2" class="ph">شغّل الكاميرا من هنا أو من تبويب التعرف</div>
     </div>
@@ -237,7 +237,7 @@ function thumb(src, box) {
   return c.toDataURL('image/jpeg', 0.7);
 }
 const imgOpt = () => new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 });
-const liveOpt = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+const liveOpt = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 });
 const detect = (input, opt) => faceapi.detectAllFaces(input, opt).withFaceLandmarks().withFaceDescriptors();
 const largest = res => res.reduce((a, b) => (b.detection.box.area > a.detection.box.area ? b : a));
 
@@ -264,8 +264,6 @@ async function startCam() {
   } catch (e) { setBanner('الكاميرا الحية غير متاحة هنا — استخدم زر «التقاط صورة للتعرف»، أو افتح التطبيق من رابط https في Safari', 'bad'); return; }
   for (const id of ['#video', '#video2']) { const v = $(id); v.srcObject = stream; v.play().catch(() => {}); }
   $('#ph').hidden = $('#ph2').hidden = true;
-  $('#camBox').classList.toggle('mirror', facing === 'user');
-  $('#camBox2').classList.toggle('mirror', facing === 'user');
   $('#btnCam').textContent = $('#btnCam2').textContent = 'إيقاف الكاميرا';
   if (!looping) { looping = true; loop(); }
 }
@@ -284,12 +282,13 @@ async function loop() {
   const v = $('#video');
   if (ready && v.readyState >= 2 && $('#tab-recog').classList.contains('on')) {
     try {
-      const res = await detect(v, liveOpt());
+      // نلتقط إطاراً إلى canvas أولاً لأن Safari على الآيفون لا يقرأ الفيديو مباشرة بشكل موثوق
+      const frame = videoToCanvas(v);
+      const res = await detect(frame, liveOpt());
       const c = $('#overlay'); c.width = v.videoWidth; c.height = v.videoHeight;
       const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
       lastLive = res.map(r => ({ box: r.detection.box, desc: r.descriptor, ...match(r.descriptor) }));
-      // الفيديو معكوس بصرياً للكاميرا الأمامية، فنعكس مكان المربعات ونترك النص مقروءاً
-      drawBoxes(ctx, lastLive, facing === 'user');
+      drawBoxes(ctx, lastLive, false);
       showLive(lastLive);
     } catch (e) { console.warn(e); }
   }
